@@ -23,6 +23,7 @@ export function selfParticipant(state, a) {
   state.participants.filter(p => p.id === self.participantId).length === 1 ? self.participantId : null;
 }
 export function productMatches(state, terms=offer) {
+ if(terms.productType==='event_ticket')return (state.commerceProducts||[]).some(p=>p.id===terms.productId&&p.type==='event_ticket')&&Array.isArray(terms.lines)&&terms.quantity===terms.lines.length;
  const products = (terms.productType==='digital_access'?state.commerceProducts||[]:state.entitlementProducts || []).filter(p => p.id === terms.productId);
  const p = products[0];
  return products.length === 1 && p.name === terms.productName && p.type === terms.productType && p.quantity === terms.quantity && p.validDays === terms.validDays &&

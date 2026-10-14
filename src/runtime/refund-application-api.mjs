@@ -138,8 +138,11 @@ export function createApplicationApi(env,store,fetcher=fetch){
     if(store?.recordRevocation)void Promise.resolve().then(()=>store.recordRevocation({...termination,userId:req.headers['x-vega-tenant']&&req.headers['x-vega-business']?{userId:termination.userId,tenantId:req.headers['x-vega-tenant'],businessId:req.headers['x-vega-business']}:termination.userId})).catch(()=>console.error('Revocation evidence capture uncertain; provider termination remains effective'));
     send(200,{signedOut:true});return true;
    }
+   const publicEvents=url.pathname.match(/^\/api\/events\/public\/([a-z0-9-]{1,80})$/);if(publicEvents&&req.method==='GET'){const result=await store?.publicEvents(publicEvents[1]);if(!result)throw new ApplicationError('Published business unavailable',404);send(200,result);return true;}
    const userId=await principal(req);
    if(!store)throw new ApplicationError('Application database handoff is pending',503);
+   if(url.pathname==='/api/events'&&req.method==='GET'){send(200,await store.eventsRead(userId));return true;}
+   if(url.pathname==='/api/events'&&req.method==='POST'){const body=await readJson(req,360000),allowed=['inventory','venue','definition','performance','publish','hold','release','checkout','issue-free','refund-request','admit','ticket-change','performance-change'];if(!allowed.includes(body.action))throw new ApplicationError('Events operation unavailable',404);const {action,...input}=body;const result=await store.command(userId,{action:'events-'+action,body:input});send(200,result);return true;}
    if(url.pathname==='/api/businesses'&&req.method==='GET'){send(200,{businesses:await store.memberships(userId)});return true;}
    const refundReport=url.pathname.match(/^\/api\/commerce\/purchases\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/refund-reconciliation$/i);
    if(refundReport){

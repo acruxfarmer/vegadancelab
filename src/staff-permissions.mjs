@@ -2,6 +2,9 @@
 // assignments. Authentication, provider credentials and display names grant nothing.
 export const RENTAL_DELEGABLE_PERMISSIONS=Object.freeze(['rentals.extend','rentals.correct']);
 export const PERMISSIONS=Object.freeze({
+ 'events.manage':'Configure events, venues and seating',
+ 'events.admit':'View event guest lists and admit tickets',
+ 'events.correct':'Correct event admission and ticket assignments',
  'rentals.configure':'Configure rental offers and media availability',
  'rentals.extend':'Extend individual rental viewing time',
  'rentals.correct':'Reset, replace, grant complimentary or revoke rental access',
@@ -26,7 +29,8 @@ export const PERMISSIONS=Object.freeze({
 // the role mapping may vary in future business policy without changing checks.
 export const ROLE_MODEL=Object.freeze({
  owner:{label:'Owner / Admin',permissions:Object.keys(PERMISSIONS)},
- manager:{label:'Manager',permissions:['rentals.extend','attendance.read','attendance.write','bookings.manage','schedule.read','schedule.edit','schedule.cancel','history.read','sales.manage','finance.read','customers.read','customers.manage','waivers.publish','entitlements.manage','reports.read']},
+ door:{label:'Event Door',permissions:['events.admit']},
+ manager:{label:'Manager',permissions:['events.manage','events.admit','rentals.extend','attendance.read','attendance.write','bookings.manage','schedule.read','schedule.edit','schedule.cancel','history.read','sales.manage','finance.read','customers.read','customers.manage','waivers.publish','entitlements.manage','reports.read']},
  front_desk:{label:'Front Desk',permissions:['attendance.read','attendance.write','bookings.manage','schedule.read','history.read','sales.manage','customers.read']},
  instructor:{label:'Instructor',permissions:['attendance.read','attendance.write','schedule.read','history.read']}
 });
@@ -45,6 +49,7 @@ export function requireStaffPermission(access,authority,permission,fail){
  if(!hasStaffPermission(access,authority,permission))fail(`Your staff role does not allow this action: ${PERMISSIONS[permission]||'unsupported operation'}. Ask your business owner for help.`,403);
 }
 const commandPermissions={
+ 'events-inventory':'events.manage','events-venue':'events.manage','events-definition':'events.manage','events-performance':'events.manage','events-publish':'events.manage','events-hold':'events.manage','events-release':'events.manage','events-checkout':'events.manage','events-issue-free':'events.manage','events-refund-request':'refunds.manage','events-admit':'events.admit','events-ticket-change':'events.correct','events-performance-change':'events.manage',
  'rental-offer-configure':'rentals.configure','rental-availability':'rentals.configure','rental-correct':'rentals.correct',
  'media-offer-attach':'sales.manage',
  attendance:'attendance.write',reserve:'bookings.manage',cancel:'bookings.manage','correct-cancellation':'bookings.manage',promote:'bookings.manage',
@@ -54,7 +59,7 @@ const commandPermissions={
 };
 export function requireStaffCommand(state,command,authority,access,fail){
  if(authority.role!=='staff'){
-  if(!['reserve','cancel','preferences','purchase-draft','profile-update','waiver-accept'].includes(command.action)&&!command.action.startsWith('payment-'))fail('Staff access required',403);
+  if(!['events-hold','events-release','events-checkout','events-issue-free','reserve','cancel','preferences','purchase-draft','profile-update','waiver-accept'].includes(command.action)&&!command.action.startsWith('payment-'))fail('Staff access required',403);
   return;
  }
  const permission=command.action==='rental-correct'&&command.body?.action==='extend'?'rentals.extend':command.action.startsWith('refund-')?'refunds.manage':command.action.startsWith('payment-')?'sales.manage':commandPermissions[command.action];

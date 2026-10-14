@@ -3,9 +3,9 @@ import {revokeSession} from './sign-out.mjs';
 import {createDirectPayments,sandboxPaymentEnabled,paymentPreparationEnabled} from './direct-payments.mjs';
 
 const origin='https://cjdoczrxcjynjhgpgqop.supabase.co';
-export async function readJson(req){
+export async function readJson(req,limit=16384){
  if(!req.headers['content-type']?.startsWith('application/json'))throw new ApplicationError('JSON required',415);
- let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>16384)throw new ApplicationError('Request too large',413);chunks.push(chunk);}
+ let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>limit)throw new ApplicationError('Request too large',413);chunks.push(chunk);}
  try{const value=JSON.parse(Buffer.concat(chunks).toString());if(!value||Array.isArray(value)||typeof value!=='object')throw new Error();return value;}catch{throw new ApplicationError('Invalid JSON');}
 }
 export function createApplicationApi(env,store,fetcher=fetch){
@@ -48,6 +48,8 @@ export function createApplicationApi(env,store,fetcher=fetch){
    }
    const userId=await principal(req);
    if(!store)throw new ApplicationError('Application database handoff is pending',503);
+   if(url.pathname==='/api/events'&&req.method==='GET'){send(200,await store.eventsRead(userId));return true;}
+   if(url.pathname==='/api/events'&&req.method==='POST'){const body=await readJson(req,360000),allowed=['inventory','venue','definition','performance','publish','hold','release','checkout','issue-free','refund-request','admit','ticket-change','performance-change'];if(!allowed.includes(body.action))throw new ApplicationError('Events operation unavailable',404);const {action,...input}=body;const result=await store.command(userId,{action:'events-'+action,body:input});send(200,result);return true;}
    if(url.pathname==='/api/businesses'&&req.method==='GET'){send(200,{businesses:await store.memberships(userId)});return true;}
    const refundAssessment=url.pathname.match(/^\/api\/commerce\/purchases\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/refund-assessment$/i);
    if(refundAssessment){

@@ -11,8 +11,8 @@ test('membership alone grants no staff permission; approved initial owner is exa
  for(const changed of [{businessId:'other'},{tenantId:'other'},{userId:'other'}])assert.equal(resolveStaffAccess({},{...staff,...changed},options).permissions.length,0);
  assert.equal(resolveStaffAccess({},{...staff,role:'member'},options),null);
 });
-test('four roles express supported actions with owner-only refunds and role administration',()=>{
- for(const role of Object.keys(ROLE_MODEL)){const s=fixture(role),a=resolveStaffAccess(s,staff);assert.equal(hasStaffPermission(a,staff,'refunds.manage'),role==='owner');assert.equal(hasStaffPermission(a,staff,'roles.manage'),role==='owner');assert.equal(hasStaffPermission(a,staff,'sales.manage'),role!=='instructor');assert.equal(hasStaffPermission(a,staff,'schedule.edit'),['owner','manager'].includes(role));assert.equal(hasStaffPermission(a,staff,'finance.read'),['owner','manager'].includes(role));}
+test('staff roles express supported actions with owner-only refunds and role administration',()=>{
+ for(const role of Object.keys(ROLE_MODEL)){const s=fixture(role),a=resolveStaffAccess(s,staff);assert.equal(hasStaffPermission(a,staff,'refunds.manage'),role==='owner');assert.equal(hasStaffPermission(a,staff,'roles.manage'),role==='owner');assert.equal(hasStaffPermission(a,staff,'sales.manage'),!['instructor','door'].includes(role));assert.equal(hasStaffPermission(a,staff,'schedule.edit'),['owner','manager'].includes(role));assert.equal(hasStaffPermission(a,staff,'finance.read'),['owner','manager'].includes(role));}
 });
 test('denied staff commands fail with understandable explanations; member behavior unchanged',()=>{
  const s=fixture('front_desk'),a=resolveStaffAccess(s,staff);

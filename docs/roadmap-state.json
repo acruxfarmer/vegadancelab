@@ -9,11 +9,12 @@
     "productAuthority": "Joe",
     "architectureReview": "Chett",
     "authorizationAttachment": "31b34a33-2d53-45d0-86aa-6e30d7d2c65a",
-    "status": "PRODUCT DEFINITION APPROVED / ARCHITECTURE REVIEWED / ROADMAP PLACEMENT APPROVED / IMPLEMENTATION BOUNDARIES DEFINED / DEVELOPMENT BUILD NOT AUTHORIZED / PRODUCTION NOT AUTHORIZED",
-    "implementationAuthorized": false,
+    "status": "JOE APPROVED / EV-1–EV-6 DEVELOPMENT BUILD AUTHORIZED / IMPLEMENTATION IN PROGRESS / PRODUCTION NOT AUTHORIZED",
+    "implementationAuthorized": true,
     "productionAuthorized": false,
-    "nextApproval": "Separate Joe Development implementation authorization after Joe and Chett review, before EV-1 begins.",
-    "canonicalCheckpoint": "20a03a1449227fd2f4689be53555a0b693e67ef3"
+    "nextApproval": "Joe and Chett Preview/QA review; canonical integration, final closure and Production require separate authorization.",
+    "canonicalCheckpoint": "20a03a1449227fd2f4689be53555a0b693e67ef3",
+    "implementationAuthorizationAttachment": "fb57aa12-931f-4ad8-b1f4-ebbeba988d2e"
   },
   "laterLayers": [
     "Native apps"

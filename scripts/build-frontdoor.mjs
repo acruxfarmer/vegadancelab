@@ -27,3 +27,6 @@ await copyFile(new URL('public/front-desk-operations.js',root),new URL('dist-fro
 for(const file of ['attendance-report.js','attendance-report-ui.js','financial-report.js','financial-report-ui.js'])await copyFile(new URL('public/'+file,root),new URL('dist-frontdoor/'+file,root));
 
 for(const file of ['member.html','join.html','discovery.css','discovery.js','join.js'])await copyFile(new URL('public/'+file,root),new URL('dist-frontdoor/'+file,root));
+
+await mkdir(new URL('dist-frontdoor/vendor/',root),{recursive:true});
+for(const file of ['events.html','events-ui.js','events.css','vendor/jsqr-1.4.0.js','vendor/jsqr-LICENSE.txt'])await copyFile(new URL('public/'+file,root),new URL('dist-frontdoor/'+file,root));

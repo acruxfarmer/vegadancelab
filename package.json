@@ -14,6 +14,8 @@
     "foundation:check": "node --env-file-if-exists=.env.local scripts/check-foundation.mjs"
   },
   "dependencies": {
-    "pg": "8.23.0"
+    "jsqr": "1.4.0",
+    "pg": "8.23.0",
+    "qrcode": "1.5.4"
   }
 }

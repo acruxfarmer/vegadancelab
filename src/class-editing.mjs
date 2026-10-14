@@ -1,3 +1,4 @@
+import {assertClassSpace} from './event-allocation.mjs';
 import {createHash} from 'node:crypto';
 import {classDetails} from './class-details.mjs';
 const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -15,6 +16,7 @@ export function reviewClassEdit(state,body,authority,at,fail){
  if(body.versionToken!==option.versionToken)fail('Occurrence changed. Refresh and review the edit again.',409);
  if(!body.details||typeof body.details!=='object'||Array.isArray(body.details))fail('Class details required');
  const before=classDetails(c,fail),after=classDetails(body.details,fail);
+ assertClassSpace(state,{...after,id:c.id},fail);
  if(Object.keys(body.details).some(k=>!Object.hasOwn(after,k)))fail('Unsupported occurrence edit field');
  if(Date.parse(after.startsAt)<=Date.parse(at))fail('The edited occurrence must remain upcoming',409);
  const changes=Object.keys(after).filter(k=>before[k]!==after[k]).map(field=>({field,before:before[field],after:after[field]}));

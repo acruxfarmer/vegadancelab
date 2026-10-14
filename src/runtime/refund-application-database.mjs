@@ -1,3 +1,5 @@
+import {eventNoticeIntents} from '../event-notices.mjs';
+import QRCode from 'qrcode';
 import {createRentalPlaybackStore} from './rental-playback-store.mjs';
 import {createConfiguredMediaConnections} from './media-connection-configuration.mjs';
 import {createExternalMediaLibrary,startExternalMetadataExpiry} from './external-media-library.mjs';
@@ -9,6 +11,7 @@ import {createNativeMediaDelivery} from './native-media-delivery.mjs';
 import {mediaDeliveryAdapters} from './media-delivery-configuration.mjs';
 import {manageMediaAccess} from './media-access-management.mjs';
 import {createMediaViewerStore,resolveMediaOnClient,requireMediaDecision} from './media-viewer-store.mjs';
+import {eventsView} from '../events.mjs';
 import {resolveStaffAccess,hasStaffPermission,requireStaffPermission,requireStaffCommand,visibleStaffData,staffCommandResult} from '../staff-permissions.mjs';
 import {mediaCommerceMaterial,publishedMediaOffers} from './media-commerce-material.mjs';
 import {mayDiscoverRentalPlacement} from '../rental-management.mjs';
@@ -71,6 +74,10 @@ export function createApplicationStore(pool,{nativeAdapters=null,bookingEmails=f
  const native=nativeAdapters?createNativeMediaDelivery(pool,{adapters:nativeAdapters}):null;
  const rentalPlayback=createRentalPlaybackWorkflow({store:createRentalPlaybackStore(pool,{receiptPublicKey}),adapters:nativeAdapters||{}});
  const store={
+  publicEvents:async slug=>(await pool.query('select vega_private.public_events_discovery($1) as result',[slug])).rows[0]?.result,
+
+  eventsRead:identity=>transaction(identity,async(c,a)=>{const row=await stateRow(c,a);const view=eventsView(row.state,a,access(row.state,a)?.permissions||[]);if(bookingEmails){const {rows}=await c.query("select id,account_id,kind,status,created_at,snapshot from vega_private.booking_email_intents where tenant_id=$1 and business_id=$2 and kind like 'event_%'",[a.tenantId,a.businessId]);view.notices=rows.filter(r=>r.account_id===a.userId||access(row.state,a)?.permissions.includes('events.manage')).map(r=>({id:r.id,kind:r.kind,status:r.status,performanceId:r.snapshot.performanceId,createdAt:r.created_at}));}
+   for(const t of view.tickets)if(t.credential)t.qr=await QRCode.toString(t.credential,{type:'svg',errorCorrectionLevel:'M',margin:4});return view;},true),
   rentalPlayback,
   mediaPlaybackSequence:createPlaybackPolicyDelivery(pool,{adapters:nativeAdapters||{}}),
   mediaOwnerManagement:createMediaOwnerManagement(pool,{initialOwners}),
@@ -246,6 +253,7 @@ export function createApplicationStore(pool,{nativeAdapters=null,bookingEmails=f
    const receipt=buildRecoveryReceipt({before:row.state,after:next.state,revision:row.revision,authority:a,command,result:next.result,occurredAt:new Date().toISOString(),publicKey:receiptPublicKey});
    if(bookingEmails)await enqueueBookingEmails(c,row.state,next.state,a,command);
    await c.query('update vega_private.app_state set state=$1,revision=revision+1,updated_at=now() where tenant_id=$2 and business_id=$3',[JSON.stringify(next.state),a.tenantId,a.businessId]);
+   if(bookingEmails)for(const intent of eventNoticeIntents(row.state,next.state,a))await c.query('select vega_private.enqueue_event_email($1,$2,$3::jsonb)',[a.tenantId,a.businessId,JSON.stringify(intent)]);
    await c.query('insert into vega_private.app_commands(tenant_id,business_id,actor_id,request_id,fingerprint,response) values($1,$2,$3,$4,$5,$6)',[a.tenantId,a.businessId,a.userId,requestId,fingerprint,JSON.stringify(next.result)]);
    await c.query('insert into vega_private.recovery_outbox(event_id,tenant_id,business_id,actor_id,request_id,previous_revision,revision,payload,payload_digest) values($1,$2,$3,$4,$5,$6,$7,$8,$9)',[receipt.eventId,a.tenantId,a.businessId,a.userId,requestId,receipt.previousRevision,receipt.revision,receipt.payload,receipt.payloadDigest]);
    return {...staffCommandResult(next.result,a,access(next.state,a)),independentReceipt:{operationId:receipt.eventId,state:'pending'}};

@@ -1,3 +1,4 @@
+import {eventsTransition} from './events.mjs';
 import {bookingAccounting,cancelBooking} from './cancellation.mjs';
 import {commerceView,createPurchaseDraft} from './commerce.mjs';
 import {frontDeskView,createFrontDeskSale} from './front-desk.mjs';
@@ -70,6 +71,7 @@ export function visibleState(state,authority,at=new Date().toISOString()){
  return result;
 }
 export function transition(original, command, authority, {id=randomUUID,now=()=>new Date().toISOString(),trustedPayment=false,integrationRef,legacyIntegrationRefs,mediaCommerceMaterial}={}){
+ if(command.action.startsWith('events-'))return eventsTransition(original,command,authority,{id,now});
  const state=structuredClone(original), body=command.body||{};
  if(!text(body.requestId,128))fail('A request identifier is required');
  if(command.action.startsWith('payment-')){

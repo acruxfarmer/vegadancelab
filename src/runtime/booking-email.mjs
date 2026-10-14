@@ -1,3 +1,4 @@
+import {eventNoticeMessage} from '../event-notices.mjs';
 import {randomUUID} from 'node:crypto';
 import {bookingEmailIntents,bookingEmailMessage,emailStateLabel} from '../booking-email.mjs';
 import {createResendBookingAdapter} from './providers/resend-booking.mjs';
@@ -24,7 +25,7 @@ export async function prepareBookingEmails(pool){
  const {rows}=await pool.query('select * from vega_private.pending_booking_email_messages()');
  for(const row of rows){
   let message=null;
-  try{message=bookingEmailMessage({kind:row.kind,snapshot:row.snapshot,recipient:row.recipient},row.configuration);}catch{}
+  try{message=(row.kind.startsWith('event_')?eventNoticeMessage:bookingEmailMessage)({kind:row.kind,snapshot:row.snapshot,recipient:row.recipient},row.configuration);}catch{}
   await pool.query('select vega_private.prepare_booking_email($1,$2::jsonb)',[row.id,message?JSON.stringify(message):null]);
  }
 }

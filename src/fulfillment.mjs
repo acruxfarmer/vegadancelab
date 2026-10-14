@@ -1,3 +1,4 @@
+import {issueEventTickets} from './event-tickets.mjs';
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual as equal} from 'node:util';
 import {entitlementOperations} from './entitlements.mjs';
@@ -30,6 +31,7 @@ export function fulfillmentPlan(p){
  return structuredClone(plan);
 }
 const handlers={
+ EVENT_TICKETS:{fulfill:(s,p,action,clock)=>issueEventTickets(s,p,clock)},
  BOOKING_CREDITS:{
   fulfill(state,p,a,clock,authority){
    const o=p.terms,snapshot={id:o.productId,name:o.productName,type:o.productType,quantity:o.quantity,validDays:o.validDays,categories:o.categories,classIds:o.classIds};
@@ -68,7 +70,7 @@ const handlers={
 export function fulfillPurchase(state,purchaseId,authority,{id,now,requestId}){
  let p=state.purchaseDrafts.find(p=>p.id===purchaseId);
  if(!p||!sameScope(p,authority)||p.status!=='paid'||p.paymentStatus!=='succeeded'||!p.paymentConfirmedAt)fail('Finalized scoped purchase required');
- if(!(authority.role==='member'&&authority.userId===p.buyerId&&authority.participantIds?.length===1&&authority.participantIds[0]===p.participantId)&&!(authority.role==='staff'&&p.saleChannel==='front_desk'&&p.createdByStaffId))fail('Purchase principal mismatch');
+ if(!(p.eventPerformanceId&&authority.userId===p.buyerId)&&!(authority.role==='member'&&authority.userId===p.buyerId&&authority.participantIds?.length===1&&authority.participantIds[0]===p.participantId)&&!(authority.role==='staff'&&p.saleChannel==='front_desk'&&p.createdByStaffId))fail('Purchase principal mismatch');
  if((state.refundOperations||[]).some(r=>r.purchaseId===p.id&&sameScope(r,p)&&r.status!=='released'))fail('Purchase refund prevents fulfillment');
  if(p.fulfillmentStatus==='issued'&&!p.terms.fulfillmentPlan&&!state.fulfillmentActions?.some(x=>x.purchaseId===p.id))return {purchaseId:p.id,issuanceId:p.issuanceId,status:'issued'};
  const plan=fulfillmentPlan(p);

@@ -1,3 +1,4 @@
+import {guardEventPayment,settleEventPayment} from './event-commerce.mjs';
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {financialIntent,validIntegration,sameIntegration,validCompletion,qualifiedTransaction} from './payment-contract.mjs';
@@ -10,6 +11,7 @@ export const digest=value=>createHash('sha256').update(canonical(value)).digest(
 export function purchaseForPayment(state,a,purchaseId,fail,{staffRead=false}={}){
  const d=(state.purchaseDrafts||[]).find(d=>d.id===purchaseId&&d.tenantId===a.tenantId&&d.businessId===a.businessId);
  if(!d)fail('Purchase unavailable',404);
+ if(d.eventPerformanceId){if(!(staffRead&&a.role==='staff')&&d.buyerId!==a.userId)fail('Purchase owner required',403);return d;}
  if(d.saleChannel==='front_desk'){
   if(a.role!=='staff'||!d.createdByStaffId||state.participants.filter(p=>p.id===d.participantId).length!==1)fail('Front-desk staff access required',403);
   return d;
@@ -24,6 +26,7 @@ export function paymentTransition(state,command,a,{id,now,integrationRef,legacyI
  const event=(action,attempt,extra={})=>state.activity.push({id:id(),action,actorId:a.userId,tenantId:a.tenantId,businessId:a.businessId,subjectId:d.id,attemptId:attempt.id,requestId:b.requestId,integrationRef:structuredClone(integrationRef),transactionRef:attempt.transactionRef??null,paymentId:attempt.paymentId??null,createdAt:now(),...extra});
  if(command.action==='payment-prepare'){
   assertQuotePayable(state,d,now(),fail);
+  guardEventPayment(state,d,command.action,now(),fail);
   if(HISTORICAL_DRAFTS.has(d.id))fail('Closed verification draft cannot be paid',409);
   if(!isDeepStrictEqual(d.terms,(state.commerceOffers||[]).find(o=>o.id===d.offerId&&o.version===d.offerVersion))||!Number.isSafeInteger(d.totalMinor)||d.totalMinor<=0||d.totalMinor!==d.subtotalMinor+d.taxMinor||d.subtotalMinor!==d.terms.priceMinor||d.taxMinor!==d.terms.tax.amountMinor||d.currency!==d.terms.currency)fail('Immutable purchase terms mismatch',409);
   if(d.paymentStatus==='succeeded'||d.fulfillmentStatus==='issued')fail('Purchase already paid',409);
@@ -64,7 +67,7 @@ export function paymentTransition(state,command,a,{id,now,integrationRef,legacyI
   if(evidence.status==='succeeded'&&(!validCompletion(evidence,attempt,integrationRef,attempt.financialIntent||financialIntent(d))||attempt.offerDigest!==digest(d.terms)))fail('Payment confirmation rejected',409);
   const from=attempt.status;attempt.status=evidence.status;attempt.reason=evidence.reason;attempt.evidence=structuredClone(evidence);
   if(evidence.paymentId){attempt.paymentId=evidence.paymentId;if(evidence.transactionRef)attempt.transactionRef=structuredClone(evidence.transactionRef);}
-  d.paymentStatus=attempt.status;
+  d.paymentStatus=attempt.status;settleEventPayment(state,d,attempt.status);
   if(evidence.status==='succeeded'){
    attempt.paymentConfirmedAt=now();d.paymentConfirmedAt=attempt.paymentConfirmedAt;
    d.refundWindowStartsAt=d.paymentConfirmedAt;d.fulfillmentStatus='pending';d.status='paid';

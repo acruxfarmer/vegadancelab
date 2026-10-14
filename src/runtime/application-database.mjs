@@ -1,3 +1,5 @@
+import QRCode from 'qrcode';
+import {eventsView} from '../events.mjs';
 import {resolveStaffAccess,hasStaffPermission,requireStaffPermission,requireStaffCommand,visibleStaffData,staffCommandResult} from '../staff-permissions.mjs';
 import {mediaCommerceMaterial,publishedMediaOffers} from './media-commerce-material.mjs';
 import {DEVELOPMENT_INITIAL_OWNERS,staffManagementView,staffManagementTransition} from '../staff-role-management.mjs';
@@ -49,6 +51,7 @@ export function createApplicationStore(pool,{initialOwners=[],receiptPublicKey=p
   if(rows.length!==1)throw new ApplicationError('Studio application data is not initialized',503);return rows[0];
  }
  const store={
+  eventsRead:identity=>transaction(identity,async(c,a)=>{const row=await stateRow(c,a);const view=eventsView(row.state,a,access(row.state,a)?.permissions||[]);for(const t of view.tickets)if(t.credential)t.qr=await QRCode.toString(t.credential,{type:'svg',errorCorrectionLevel:'M',margin:4});return view;},true),
   memberships:async identity=>{
    const userId=typeof identity==='string'?identity:identity.userId,c=await pool.connect();
    try{await c.query('begin isolation level repeatable read read only');await c.query("select set_config('vega.actor_id',$1,true)",[userId]);
