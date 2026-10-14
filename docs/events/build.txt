@@ -1,0 +1,1 @@
+Vega front door built from allowlisted public assets

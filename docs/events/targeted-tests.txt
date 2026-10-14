@@ -1,0 +1,32 @@
+✔ notice intents are stable, scoped and separate confirmed purchase from ticket delivery (2.0167ms)
+✔ reschedule, cancellation and credential/holder change produce distinct durable notices (0.3024ms)
+✔ message uses verified recipient and account retrieval link, no bearer credential or refund promise (21.2301ms)
+✔ EV1 versioned layouts preserve performance snapshots; tenant and publication isolation (25.9014ms)
+✔ EV2 GA, blocked seats, quotas, complimentary capacity and expiry (1.8643ms)
+✔ EV2 both directions of class/event exclusive room conflict (1.2555ms)
+✔ EV3 free multi-ticket Commerce fulfillment and independent QR/manual admission (4.1543ms)
+✔ EV3 paid issuance uses confirmed Commerce evidence and selected refund leaves sibling valid (4.1456ms)
+✔ EV3 unresolved payment keeps seats beyond hold expiry and denies caller-forged payment (1.3561ms)
+✔ EV4 rotation, staff reassignment and scoped credential privacy (1.4431ms)
+✔ EV5 door role denies finances and corrections; authorized reversal retains history (1.7534ms)
+✔ EV6 cancellation invalidates tickets, releases inventory, preserves admission history (1.3139ms)
+✔ EV2 inventory edits cannot displace holds; checkout retains held prices (1.0394ms)
+✔ EV3 confirmed payment survives failed issuance and recovers without duplicate rights (2.0721ms)
+✔ EV3 one-of-four refund leaves three independently usable tickets; forged evidence rejected (3.0651ms)
+✔ EV6 assigned seat move, reschedule and complimentary issuance preserve identities (1.6398ms)
+✔ membership alone grants no staff permission; approved initial owner is exact tenant/business/account (1.428ms)
+✔ staff roles express supported actions with owner-only refunds and role administration (0.8773ms)
+✔ denied staff commands fail with understandable explanations; member behavior unchanged (0.6778ms)
+✔ instructors can modify only explicitly assigned class attendance (0.6584ms)
+✔ front desk sees its own sale receipts but no financial history, refund records or reports (0.3234ms)
+✔ one user has distinct roles in two businesses; roles cannot be carried across scopes (0.1515ms)
+✔ role changes are read from current state; conflicting or unsupported assignments fail closed (0.1785ms)
+✔ rental defaults and explicit delegation remain business scoped (0.3351ms)
+ℹ tests 24
+ℹ suites 0
+ℹ pass 24
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 178.5485

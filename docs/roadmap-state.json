@@ -9,12 +9,16 @@
     "productAuthority": "Joe",
     "architectureReview": "Chett",
     "authorizationAttachment": "31b34a33-2d53-45d0-86aa-6e30d7d2c65a",
-    "status": "JOE APPROVED / EV-1–EV-6 DEVELOPMENT BUILD AUTHORIZED / IMPLEMENTATION IN PROGRESS / PRODUCTION NOT AUTHORIZED",
+    "status": "DEVELOPMENT IMPLEMENTED / READY FOR PREVIEW & QA / PRODUCTION NOT AUTHORIZED",
     "implementationAuthorized": true,
     "productionAuthorized": false,
-    "nextApproval": "Joe and Chett Preview/QA review; canonical integration, final closure and Production require separate authorization.",
+    "nextApproval": "Joe and Chett Preview/QA review and bounded hosted Development operator actions; canonical integration, final Events closure and Production remain unauthorized.",
     "canonicalCheckpoint": "20a03a1449227fd2f4689be53555a0b693e67ef3",
-    "implementationAuthorizationAttachment": "fb57aa12-931f-4ad8-b1f4-ebbeba988d2e"
+    "implementationAuthorizationAttachment": "fb57aa12-931f-4ad8-b1f4-ebbeba988d2e",
+    "implementationBranch": "build/events-ticketing-development",
+    "sourceCommit": "c60521614246ab22034d0f85f67f160e95b3967a",
+    "candidatePackage": "docs/events/development-candidate.md",
+    "engineeringCheckpoints": "docs/events/implementation-checkpoints.md"
   },
   "laterLayers": [
     "Native apps"
@@ -94,7 +98,7 @@
     "id": "L6-S11",
     "status": "COMPLETE / VERIFIED WITH QUALIFICATIONS / JOE APPROVED / DEVELOPMENT CLOSED",
     "previousSlice": "L6-S10 — COMPLETE / VERIFIED WITH QUALIFICATIONS / JOE APPROVED / DEVELOPMENT CLOSED",
-    "nextSlices": "Events & Ticketing is the next approved Business Operations initiative; EV-1–EV-6 are working labels only. No Development implementation or Production authorized. See docs/events-ticketing-initiative.md.",
+    "nextSlices": "Events & Ticketing EV-1–EV-6 Development candidate prepared on isolated build/events-ticketing-development. S11 remains closed; canonical integration, Events closure and Production are not authorized.",
     "acceptancePackage": "docs/layer-6/l6-s11-final-acceptance-package.json",
     "closure": "docs/layer-6/l6-s11-canonical-closure.json"
   },

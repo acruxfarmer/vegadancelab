@@ -1,0 +1,16 @@
+{
+  "classification": "Loopback browser → production API/domain/store → native restricted PostgreSQL; synthetic authentication; no provider calls",
+  "checks": [
+    "Owner configures GA and assigned venues, accessible/blocked seats, event descriptions, performances and publication through UI",
+    "Mobile customer selects two GA tickets, completes zero-total Commerce purchase and retrieves two independent QR credentials",
+    "Assigned seating selection preserves A1/A2 through Commerce and QR issuance; blocked B4 is unavailable",
+    "Actual jsQR image decoding reaches the authoritative admission API and commits one admission",
+    "Duplicate QR is denied; manual lookup admits the second ticket without financial access",
+    "Camera scanner decodes synthetic MediaStream QR frames and admits assigned-seat ticket; physical camera hardware remains unverified",
+    "Offline door shows admission unconfirmed and creates no offline success",
+    "Anonymous published discovery uses safe metadata; checkout still requires an account"
+  ],
+  "errors": [],
+  "passed": true,
+  "sourceCommit": "c60521614246ab22034d0f85f67f160e95b3967a"
+}

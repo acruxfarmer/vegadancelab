@@ -1,0 +1,20 @@
+{
+  "passed": true,
+  "classification": "Local native PostgreSQL 18.4, fresh synthetic cluster, restricted runtime with forced RLS; no hosted or provider operations",
+  "checks": [
+    "restricted runtime, forced RLS and recovery readiness",
+    "overlapping seat holds: one winner, no oversell",
+    "overlapping final GA holds: one winner",
+    "concurrent fulfillment retries issue once and atomically enqueue notices",
+    "concurrent QR and manual attempts record one admission",
+    "door projection and cross-business isolation",
+    "receipt insert failure rolls back ticket correction, state and notices",
+    "public discovery publishes metadata without credentials or attendees",
+    "delivery remains disabled; no queued intent falsely claims delivery",
+    "class creation rejects event room conflict under same lock",
+    "existing application projections remain compatible after Events issuance",
+    "durable event messages reuse existing claim/prepare/finish with synthetic adapter only",
+    "paid one-of-four fulfillment and selected-ticket refund through restricted runtime"
+  ],
+  "sourceCommit": "c60521614246ab22034d0f85f67f160e95b3967a"
+}

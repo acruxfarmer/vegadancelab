@@ -1,0 +1,11 @@
+{
+  "sourceCommit": "c60521614246ab22034d0f85f67f160e95b3967a",
+  "path": "db/proposals/events-notices-and-discovery.sql",
+  "sha256": "69e33fafaaece20745db306c19513759da76289039ae766416c02b449e020202",
+  "applied": "Fresh loopback-only synthetic PostgreSQL verification clusters",
+  "hostedDevelopmentApplied": false,
+  "productionApplied": false,
+  "eventDeliveryDefaultEnabled": false,
+  "hashNormalization": "Git source bytes: UTF-8 with LF newlines; convert CRLF to LF before comparing a Windows working copy",
+  "gitBlob": "8f6a0fac790b0437b79c7624375c3c5ca0ad0179"
+}

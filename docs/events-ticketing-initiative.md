@@ -2,11 +2,13 @@
 
 Authority: Joe, Product Authority; architecture reviewed with Chett. Product scope and roadmap placement approved and recorded **2026-10-13** (America/Los_Angeles), from assignment attachment `31b34a33-2d53-45d0-86aa-6e30d7d2c65a`.
 
-**Status: PRODUCT DEFINITION APPROVED / ARCHITECTURE REVIEWED / ROADMAP PLACEMENT APPROVED / IMPLEMENTATION BOUNDARIES DEFINED / DEVELOPMENT BUILD NOT AUTHORIZED / PRODUCTION NOT AUTHORIZED.**
+**Status on this isolated Events branch: DEVELOPMENT IMPLEMENTED / READY FOR PREVIEW & QA / PRODUCTION NOT AUTHORIZED.**
+
+The original documentation-only approval is preserved in commit `f909dd3`. Joe subsequently authorized the full Development build; this record does not authorize canonical integration or final Events closure.
 
 ## Development authorization superseding the original documentation-only gate
 
-Joe authorized complete bounded EV-1–EV-6 Development implementation on 2026-10-13 in attachment `fb57aa12-931f-4ad8-b1f4-ebbeba988d2e`. This isolated branch may implement, verify and correct all six boundaries without per-slice approval. The original approval record below is retained as history. Production, real payment/refund execution, provider/account changes, canonical integration and final closure remain unauthorized. Protected hosted operations require the established operator procedure. Current state: **DEVELOPMENT IMPLEMENTATION IN PROGRESS**.
+Joe authorized complete bounded EV-1–EV-6 Development implementation on 2026-10-13 in attachment `fb57aa12-931f-4ad8-b1f4-ebbeba988d2e`. This isolated branch may implement, verify and correct all six boundaries without per-slice approval. The original approval record below is retained as history. Production, real payment/refund execution, provider/account changes, canonical integration and final closure remain unauthorized. Protected hosted operations require the established operator procedure. Current state: **DEVELOPMENT IMPLEMENTED / READY FOR PREVIEW & QA**. See [the integrated candidate](events/development-candidate.md) for evidence and limitations.
 
 ## Roadmap disposition and checkpoint
 
@@ -51,7 +53,7 @@ Preserve one authoritative owner for each state. Do not create another payment e
 4. **Shared venue conflicts:** classes and events cannot double-book exclusively allocated rooms or venue spaces. Reuse shared allocation/conflict-prevention responsibilities without competing scheduling authority.
 5. **Door connectivity:** initial admission is online-only. QR and manual check-in use one atomic redemption operation. Connectivity loss must never be shown as a recorded admission. EV-5 must define the operational connectivity-loss procedure; EV-6 verifies it.
 
-## Proposed Development sequence — not build authorization
+## Approved Development sequence
 
 | Working label | Boundary | Acceptance objective |
 | --- | --- | --- |
@@ -93,6 +95,6 @@ Exclude Eventbrite marketing products, advertising/campaign management, paid pro
 
 ## Authorization and next gate
 
-Only roadmap/product documentation and its validation are authorized. **Next required approval: Joe's separate Development implementation authorization**, following Joe and Chett's review of this record, before EV-1 begins. Production remains unauthorized.
+Joe's assignment `fb57aa12-931f-4ad8-b1f4-ebbeba988d2e` authorized the complete EV-1–EV-6 Development build, local verification and corrections. The isolated candidate is implemented and locally verified. Next: Joe and Chett Preview/QA review and the bounded hosted Development operator procedure in [the handoff](events/operator-handoff.md).
 
-This assignment does not authorize feature code, an Events implementation branch, migrations, credentials/provider changes, payment/refund execution, deployments, implementation merges, reopening closed slices or another initiative. Existing Production, payment, rental and provider safety controls remain unchanged. No implementation has begun under this assignment.
+Production, real financial/provider execution, canonical integration and final Events closure remain unauthorized. Existing payment, rental and provider controls and all prior closures are preserved. No hosted migration or deployment was performed under this assignment.
