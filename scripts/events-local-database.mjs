@@ -6,7 +6,7 @@ import {randomUUID,generateKeyPairSync} from 'node:crypto';
 import pg from 'pg';
 import {createApplicationStore} from '../src/runtime/refund-application-database.mjs';
 import {emptyState} from '../src/application.mjs';
-export const identities={owner:'11111111-1111-4111-8111-111111111111',member:'22222222-2222-4222-8222-222222222222',other:'33333333-3333-4333-8333-333333333333',door:'44444444-4444-4444-8444-444444444444'};
+export const identities={owner:'11111111-1111-4111-8111-111111111111',member:'22222222-2222-4222-8222-222222222222',other:'33333333-3333-4333-8333-333333333333',door:'44444444-4444-4444-8444-444444444444',rival:'55555555-5555-4555-8555-555555555555'};
 export async function localEventsDatabase(){
  const defaultBin=resolve('../vega-hardening-tools/node_modules/.pnpm/@embedded-postgres+windows-x64@18.4.0-beta.17/node_modules/@embedded-postgres/windows-x64/native/bin');
  const bin=process.env.PG_TEST_BIN||defaultBin,dir=await mkdtemp(join(tmpdir(),'acrux-events-')),password=randomUUID(),port=Number(process.env.PG_TEST_PORT||55447);
@@ -27,7 +27,7 @@ export async function localEventsDatabase(){
  const seed={...emptyState(),participants:[{id:'buyer-person',name:'Local buyer'}],staffRoleAssignments:[{tenantId:'local',businessId:'theatre',userId:identities.owner,role:'owner',revision:1},{tenantId:'local',businessId:'theatre',userId:identities.door,role:'door',revision:1}]};
  await admin.query('insert into vega_private.app_state(tenant_id,business_id,state) values($1,$2,$3),($1,$4,$3)',['local','theatre',JSON.stringify(seed),'other']);
  for(const [key,id] of Object.entries(identities)){
-  await admin.query('insert into vega_private.app_members values($1,$2,$3,$4,$5)',[id,'local',key==='other'?'other':'theatre',['member','other'].includes(key)?'member':'staff',key==='member'?['buyer-person']:[]]);
+  await admin.query('insert into vega_private.app_members values($1,$2,$3,$4,$5)',[id,'local',key==='other'?'other':'theatre',['member','other','rival'].includes(key)?'member':'staff',key==='member'?['buyer-person']:[]]);
   await admin.query('insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())',[id,key+'@local.test']);
  }
  await admin.query("insert into vega_private.studio_publications(slug,tenant_id,business_id,published,name,time_zone) values('local-theatre','local','theatre',true,'Local Theatre','America/Los_Angeles')");

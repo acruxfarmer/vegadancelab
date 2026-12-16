@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {emptyState,transition} from '../src/application.mjs';
 import {transition as refundTransition} from '../src/refund-application.mjs';
-import {eventsView} from '../src/events.mjs';
+import {eventLayout,eventsView} from '../src/events.mjs';
 import {requireStaffCommand,resolveStaffAccess} from '../src/staff-permissions.mjs';
 import {qualifiedTransaction} from '../src/payment-contract.mjs';
 const at='2030-01-01T10:00:00Z';
@@ -28,6 +28,45 @@ function pay(f,purchaseId){
  f.command('payment-observe',{purchaseId,attemptId:prepared.attemptId,evidence},member,options);
  return {prepared,options,evidence,fulfill:()=>f.command('payment-fulfill',{purchaseId,attemptId:prepared.attemptId},member,options)};
 }
+test('operational groups use frozen Events seats, hold atomically and issue one ticket per seat',()=>{
+ const f=fixture();
+ const area={id:'tables',name:'Dining',kind:'assigned',seats:['A','B','C','D'].map(id=>({id,label:id})),seatingGroups:[
+  {id:'pair',name:'Banquet',kind:'tables',tableIds:['west','east']},
+  {id:'west',name:'West',kind:'table',seatIds:['A','B']},
+  {id:'east',name:'East',kind:'table',seatIds:['C','D']},
+  {id:'aisle',name:'Aisle pair',kind:'seats',seatIds:['B','D']}
+ ]};
+ const venue=f.command('events-venue',{name:'Dinner',location:'Dining room',areas:[area]});
+ const terms={...f.state.eventPerformances[0].categories[0],id:'dinner',areaId:'tables',quota:4};
+ const performance=f.command('events-performance',{eventId:f.event.id,venueId:venue.id,layoutVersion:1,startsAt:'2030-02-01T18:00:00Z',endsAt:'2030-02-01T20:00:00Z',timeZone:'UTC',categories:[terms]});
+ f.command('events-publish',{performanceId:performance.id,expectedRevision:1,published:true});
+ const select=(selections,actor=member)=>f.command('events-hold',{performanceId:performance.id,selections},actor);
+ const second={...member,userId:'second'};
+ const competing=select([{categoryId:'dinner',groupId:'aisle'}],second);
+ assert.throws(()=>select([{categoryId:'dinner',groupId:'pair'}]),/already held/);
+ assert.deepEqual(f.state.eventAllocations.map(a=>a.seatId),['B','D']);
+ f.command('events-release',{holdId:competing.holdId},second);
+ const hold=select([{categoryId:'dinner',groupId:'pair',holders:['One','Two','Three','Four']}]);
+ const purchase=f.checkout(hold);
+ f.command('events-issue-free',{purchaseId:purchase.purchaseId},member);
+ const tickets=structuredClone(f.state.eventTickets);
+ assert.deepEqual(tickets.map(t=>t.seatId),['A','B','C','D']);
+ assert.equal(new Set(tickets.map(t=>t.credential)).size,4);
+ assert.deepEqual(tickets.map(t=>t.holder),['One','Two','Three','Four']);
+ f.command('events-venue',{id:venue.id,expectedRevision:1,name:'Dinner',location:'Dining room',areas:[{...area,seatingGroups:[]}]});
+ const frozen=f.state.eventPerformances.find(p=>p.id===performance.id);
+ assert.deepEqual(frozen.layout.areas[0].seatingGroups[0].seatIds,['A','B','C','D']);
+ assert.deepEqual(f.state.eventTickets,tickets);
+ assert.throws(()=>select([{categoryId:'dinner',seatId:'A'}],second),/full/);
+ assert.throws(()=>select([{categoryId:'dinner',groupId:'missing'}]),/group from this category/);
+ for(const bad of [
+  {...area,seatingGroups:[{id:'x',name:'X',kind:'seats',seatIds:['missing']}]},
+  {...area,seatingGroups:[{id:'x',name:'X',kind:'tables',tableIds:['west','east']}]},
+  {...area,seatingGroups:[...area.seatingGroups,{...area.seatingGroups[1]}]},
+  {...area,seatingGroups:area.seatingGroups.map(g=>g.id==='east'?{...g,seatIds:['A','C']}:g)},
+  {...area,kind:'ga',capacity:4}
+ ]) assert.throws(()=>eventLayout([bad]));
+});
 test('EV1 versioned layouts preserve performance snapshots; tenant and publication isolation',()=>{
  const f=fixture(),snapshot=structuredClone(f.state.eventPerformances[0].layout);
  f.command('events-venue',{id:f.venue.id,expectedRevision:1,name:'Renamed theatre',location:'Main Hall',areas:[{id:'new',name:'New area',kind:'standing',capacity:10}]});

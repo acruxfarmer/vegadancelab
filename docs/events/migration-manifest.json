@@ -1,11 +1,12 @@
 {
-  "sourceCommit": "c60521614246ab22034d0f85f67f160e95b3967a",
+  "supersedesCandidate": "e832eb34b94d001b007a5761dca7f20f5e4faa8b",
+  "revisionLookup": "git log -1 --format=%H -- db/proposals/events-notices-and-discovery.sql",
   "path": "db/proposals/events-notices-and-discovery.sql",
-  "sha256": "69e33fafaaece20745db306c19513759da76289039ae766416c02b449e020202",
+  "sha256": "bd45a1bcbb9d0dc5ae7804b8b031b3ed9b05d22e1ea640df0f1ddbc81432cf18",
   "applied": "Fresh loopback-only synthetic PostgreSQL verification clusters",
   "hostedDevelopmentApplied": false,
   "productionApplied": false,
   "eventDeliveryDefaultEnabled": false,
   "hashNormalization": "Git source bytes: UTF-8 with LF newlines; convert CRLF to LF before comparing a Windows working copy",
-  "gitBlob": "8f6a0fac790b0437b79c7624375c3c5ca0ad0179"
+  "gitBlob": "8c7d811206bcd9612c79f7fabca7895ccffa778f"
 }

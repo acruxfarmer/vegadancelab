@@ -76,7 +76,11 @@ export function createApplicationStore(pool,{nativeAdapters=null,bookingEmails=f
  const store={
   publicEvents:async slug=>(await pool.query('select vega_private.public_events_discovery($1) as result',[slug])).rows[0]?.result,
 
-  eventsRead:identity=>transaction(identity,async(c,a)=>{const row=await stateRow(c,a);const view=eventsView(row.state,a,access(row.state,a)?.permissions||[]);if(bookingEmails){const {rows}=await c.query("select id,account_id,kind,status,created_at,snapshot from vega_private.booking_email_intents where tenant_id=$1 and business_id=$2 and kind like 'event_%'",[a.tenantId,a.businessId]);view.notices=rows.filter(r=>r.account_id===a.userId||access(row.state,a)?.permissions.includes('events.manage')).map(r=>({id:r.id,kind:r.kind,status:r.status,performanceId:r.snapshot.performanceId,createdAt:r.created_at}));}
+  eventsRead:identity=>transaction(identity,async(c,a)=>{const row=await stateRow(c,a);const view=eventsView(row.state,a,access(row.state,a)?.permissions||[]);
+   if(bookingEmails){
+    const {rows}=await c.query('select * from vega_private.event_notice_status($1,$2,$3)',[a.tenantId,a.businessId,view.permissions.manage]);
+    view.notices=rows.map(r=>({id:r.id,kind:r.kind,status:r.status,performanceId:r.performance_id,createdAt:r.created_at}));
+   }
    for(const t of view.tickets)if(t.credential)t.qr=await QRCode.toString(t.credential,{type:'svg',errorCorrectionLevel:'M',margin:4});return view;},true),
   rentalPlayback,
   mediaPlaybackSequence:createPlaybackPolicyDelivery(pool,{adapters:nativeAdapters||{}}),

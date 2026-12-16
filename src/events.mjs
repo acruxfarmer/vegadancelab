@@ -8,6 +8,46 @@ const text=(v,max=160)=>typeof v==='string'&&v.trim()&&v.length<=max&&!/[\x00-\x
 const integer=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
 const find=(rows,id,a)=>{const x=(rows||[]).find(x=>x.id===id&&inScope(x,a));if(!x)fail('Record unavailable',404);return x;};
 const revision=(x,b)=>{if(x.revision!==b.expectedRevision)fail('This record changed. Refresh before continuing.',409);};
+function seatingGroups(groups, seats, areaKind) {
+ if (groups === undefined) return [];
+ if (!Array.isArray(groups) || groups.length > 100 || (groups.length && areaKind !== 'assigned')) fail('Groups require an assigned seating area');
+ const ids = new Set(), seatIds = new Set(seats.map(seat => seat.id));
+ const tables = new Map();
+ for (const group of groups) {
+  if (!text(group?.id,80) || ids.has(group.id) || !text(group.name) || !['seats','table','tables'].includes(group.kind)) fail('Invalid or duplicate seating group');
+  ids.add(group.id);
+  if (group.kind === 'table') tables.set(group.id, group);
+ }
+ function members(values, allowed) {
+  if (!Array.isArray(values) || !values.length || values.length > 20 || new Set(values).size !== values.length || values.some(id => !allowed.has(id))) fail('Choose 1–20 distinct members of this seating area');
+  return [...values];
+ }
+ return groups.map(({id,name,kind,seatIds:assigned,tableIds}) => {
+  if (kind !== 'tables') return {id,name,kind,seatIds:members(assigned,seatIds)};
+  const selectedTables = members(tableIds,tables);
+  if (selectedTables.length < 2) fail('Choose at least two tables to group');
+  const combinedSeats = selectedTables.flatMap(table => members(tables.get(table).seatIds,seatIds));
+  return {id,name,kind,tableIds:selectedTables,seatIds:members(combinedSeats,seatIds)};
+ });
+}
+
+function selectedSeats(performance, selections) {
+ if (!Array.isArray(selections) || !selections.length || selections.length > 20) fail('Choose 1–20 tickets');
+ const expanded = selections.flatMap(selection => {
+  if (!selection || typeof selection !== 'object') fail('Choose a valid selection');
+  if (selection.groupId === undefined) return [selection];
+  const category = performance.categories.find(c => c.id === selection.categoryId);
+  const area = performance.layout.areas.find(a => a.id === category?.areaId);
+  const group = area?.seatingGroups?.find(g => g.id === selection.groupId);
+  if (!group || selection.seatId !== undefined) fail('Choose a group from this category');
+  const holders = selection.holders ?? [];
+  if (!Array.isArray(holders) || holders.length > group.seatIds.length) fail('Provide one holder per seat');
+  return group.seatIds.map((seatId,i) => ({categoryId:category.id,seatId,holder:holders[i],groupId:group.id}));
+ });
+ if (expanded.length > 20) fail('Choose at most 20 tickets');
+ return expanded;
+}
+
 export function eventLayout(input){
  if(!Array.isArray(input)||!input.length||input.length>30)fail('Provide 1–30 venue areas');
  const keys=new Set(),seats=new Set();
@@ -18,7 +58,8 @@ export function eventLayout(input){
   const mapped=rows.map(s=>{if(!text(s.id,80)||seats.has(s.id)||!text(s.label,80)||(s.row!==undefined&&(typeof s.row!=='string'||s.row.length>80)))fail('Invalid or duplicate seat');seats.add(s.id);return {id:s.id,row:s.row||'',label:s.label,accessible:s.accessible===true,blocked:s.blocked===true};});
   const capacity=x.kind==='assigned'?mapped.length:x.capacity,blockedCapacity=x.kind==='assigned'?mapped.filter(s=>s.blocked).length:(x.blockedCapacity??0);
   if(!integer(capacity,1,10000)||!integer(blockedCapacity,0,capacity))fail('Invalid area capacity');
-  return {id:x.id,name:x.name,kind:x.kind,capacity,blockedCapacity,seats:mapped};
+  const groups=seatingGroups(x.seatingGroups,mapped,x.kind);
+  return {id:x.id,name:x.name,kind:x.kind,capacity,blockedCapacity,seats:mapped,...(groups.length?{seatingGroups:groups}:{})};
  });
 }
 function imageValue(value){
@@ -87,13 +128,13 @@ export function eventsTransition(original,command,a,{id=randomUUID,now=()=>new D
  case 'events-hold': {
   if(a.role!=='member'&&!(a.role==='staff'&&b.complimentary===true))fail('Sign in as a customer to purchase',403);
   const p=find(s.eventPerformances,b.performanceId,a);if(p.status!=='published'||Date.parse(p.startsAt)<=Date.parse(at))fail('Performance is not on sale',409);
-  if(!Array.isArray(b.selections)||!b.selections.length||b.selections.length>20)fail('Choose 1–20 tickets');
+  if(b.complimentary===true && a.role!=='staff')fail('Staff authority required for complimentary tickets',403);
   const group=id();
-  for(const selection of b.selections){
+  for(const selection of selectedSeats(p,b.selections)){
    const {category,area}=assertSelection(s,p,selection.categoryId,selection.seatId,at,fail);
    if(Date.parse(category.salesStart)>Date.parse(at)||Date.parse(category.salesEnd)<=Date.parse(at))fail('Sales window is closed',409);
    if(selection.holder!==undefined&&(typeof selection.holder!=='string'||selection.holder.length>160))fail('Invalid attendee name');
-   s.eventAllocations.push({id:id(),...scope,holdId:group,performanceId:p.id,categoryId:category.id,categoryTerms:structuredClone(category),areaId:area.id,seatId:selection.seatId||null,holder:selection.holder||'',buyerId:a.userId,status:'held',complimentary:b.complimentary===true,createdAt:at,expiresAt:new Date(Date.parse(at)+600000).toISOString()});
+   s.eventAllocations.push({id:id(),...scope,holdId:group,performanceId:p.id,categoryId:category.id,categoryTerms:structuredClone(category),areaId:area.id,seatId:selection.seatId||null,...(selection.groupId?{groupId:selection.groupId}:{}),holder:selection.holder||'',buyerId:a.userId,status:'held',complimentary:b.complimentary===true,createdAt:at,expiresAt:new Date(Date.parse(at)+600000).toISOString()});
   }
   result={holdId:group,expiresAt:new Date(Date.parse(at)+600000).toISOString()};audit({id:group},'events-hold');break;
  }

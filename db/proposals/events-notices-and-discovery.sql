@@ -29,22 +29,36 @@ begin
  select jsonb_build_object('name',p.name,'timeZone',p.time_zone,'tenantId',t,'businessId',b,'sender',c.sender,'origin',c.origin) into config
  from vega_private.studio_publications p join vega_private.booking_email_configuration c using(tenant_id,business_id) where p.tenant_id=t and p.business_id=b;
  insert into vega_private.booking_email_intents(id,tenant_id,business_id,reservation_id,participant_id,kind,snapshot,configuration,recipient,account_id,status,reason)
- values(intent->>'id',t,b,intent->>'reservationId',intent->>'participantId',intent->>'kind',intent->'snapshot',coalesce(config,'{}'),recipient.email,recipient.account_id,
+ values(intent->>'id',t,b,intent->>'reservationId',intent->>'participantId',intent->>'kind',intent->'snapshot',coalesce(config,'{}'),recipient.email,(purchase->>'buyerId')::uuid,
  case when recipient.email is null or config is null then 'needs_review' else 'intent_created' end,
  case when recipient.email is null then 'verified_account_recipient_required' when config is null then 'business_sender_required' end)
  on conflict(tenant_id,business_id,reservation_id,kind) do nothing;
 end $$;
+-- Expose only delivery status for Events. Keep booking column grants intact.
+create policy legacy_booking_notices on vega_private.booking_email_intents
+as restrictive for select to vega_app_runtime using (not starts_with(kind,'event_'));
+
+create function vega_private.event_notice_status(t text,b text,manage boolean)
+returns table(id text,kind text,status text,performance_id text,created_at timestamptz)
+language sql stable security definer set search_path=pg_catalog,vega_private as $$
+ select i.id,i.kind,i.status,i.snapshot->>'performanceId',i.created_at
+ from vega_private.booking_email_intents i
+ join vega_private.app_members m on m.tenant_id=i.tenant_id and m.business_id=i.business_id
+ where i.tenant_id=t and i.business_id=b and starts_with(i.kind,'event_')
+ and m.user_id::text=current_setting('vega.actor_id',true)
+ and (i.account_id=m.user_id or (manage and m.role='staff'))
+ order by i.created_at,i.id;
+$$;
 grant acrux_booking_email to postgres with set true;
 grant create on schema vega_private to acrux_booking_email;
 alter function vega_private.enqueue_event_email(text,text,jsonb) owner to acrux_booking_email;
+alter function vega_private.event_notice_status(text,text,boolean) owner to acrux_booking_email;
 revoke create on schema vega_private from acrux_booking_email;
 revoke all on function vega_private.enqueue_event_email(text,text,jsonb) from public,anon,authenticated;
 grant execute on function vega_private.enqueue_event_email(text,text,jsonb) to vega_app_runtime;
+revoke all on function vega_private.event_notice_status(text,text,boolean) from public,anon,authenticated;
+grant execute on function vega_private.event_notice_status(text,text,boolean) to vega_app_runtime;
 revoke acrux_booking_email from postgres granted by postgres;
-
-grant select(account_id,snapshot) on vega_private.booking_email_intents to vega_app_runtime;
-create policy event_notice_account_projection on vega_private.booking_email_intents for select to vega_app_runtime using(
- kind like 'event_%' and exists(select 1 from vega_private.app_members m where m.tenant_id=booking_email_intents.tenant_id and m.business_id=booking_email_intents.business_id and m.user_id=booking_email_intents.account_id));
 
 create function vega_private.public_events_discovery(studio_slug text) returns jsonb
 language sql stable security definer set search_path=pg_catalog,vega_private as $$
@@ -89,6 +103,7 @@ begin
  and (i.first_attempt_at is null or i.first_attempt_at>now()-interval '23 hours') and i.attempts<5
  -- Preserve lifecycle ordering for each booking, including uncertain outcomes.
  and not exists(select 1 from vega_private.booking_email_intents older where older.tenant_id=i.tenant_id and older.business_id=i.business_id and older.participant_id=i.participant_id
+ and (older.kind like 'event_%')=(i.kind like 'event_%')
  and (older.kind<>'class_reminder' or (i.kind='class_reminder' and older.reservation_id=i.reservation_id)) and (older.created_at,older.id)<(i.created_at,i.id) and older.status in ('intent_created','sending','uncertain','needs_review'))
  order by i.created_at,i.id for update of i skip locked limit 1)
  update vega_private.booking_email_intents i set status='sending',lease_token=lease,lease_until=now()+interval '120 seconds',attempts=attempts+1,first_attempt_at=coalesce(first_attempt_at,now())

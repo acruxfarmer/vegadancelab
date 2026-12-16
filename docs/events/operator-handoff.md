@@ -1,14 +1,14 @@
 # Events hosted Development operator handoff — not executed
 
-Authority requested for this next step is separate from the completed local Development build. Only Shelly/the established authorized operator may access protected hosted credentials. No unlocked credentials are assumed or included here.
+Joe and Chett approved the December 16 Milestone 1 configuration. Shelly operates protected credentials. The authorized fixture is `layer3-reuse-fixture / willow-events-m1` with four synthetic accounts (owner, door, buyer A and buyer B). Existing Willow is the read-only sibling control.
 
 ## Exact bounded action
 
-1. Confirm the target is the existing **Vega Development** application/database, never Production. Review source commit `c60521614246ab22034d0f85f67f160e95b3967a` on `build/events-ticketing-development`; do not merge into the canonical branch.
+1. Pin the reviewed correction on `build/events-ticketing-development` descending from `e832eb34`. Record the protected Vercel Preview ID and its API destination, the Render deployment ID, and the full source SHA from both providers. Both must serve the reviewed SHA before hosted tests. Changing or interrupting the shared Render service requires Joe and Chett's approval of the window and restoration plan. Scope the run to the existing Vega Development database `cjdoczrxcjynjhgpgqop`.
 2. Inspect current definitions and grants for the existing booking email configuration/intents, recipient helper, pending-message and claim functions, and public projection role. Confirm the source prerequisites match `db/booking-email.sql`, `db/class-waitlist-email.sql`, `db/class-reminder.sql`, and `db/public-discovery.sql`. If the hosted definitions differ materially, return that difference for a bounded compatibility correction instead of replacing them blindly.
 3. Verify the exact proposal checksum in `docs/events/migration-manifest.json`, then apply **only** `db/proposals/events-notices-and-discovery.sql` in its explicit transaction through the established protected Development migration procedure. Record its hosted migration identifier, execution time and resulting schema verification. This proposal changes no business rows, payments, tickets, provider bindings or credentials.
 4. Confirm `events_enabled = false` for every configuration row. Existing `enabled`, senders, recipient allowlists and prior message records must remain unchanged. Confirm new functions are unavailable to `PUBLIC`, `anon` and `authenticated`; confirm the runtime can execute only the intended private enqueue/projection functions and cannot directly write the email table or read Auth contacts. Verify temporary role grants were removed.
-5. Once the migration is confirmed and a Development preview/deployment is explicitly authorized, deploy the isolated source candidate through the existing lane. Keep payment/refund execution, protected rental playback and scoped rental verification disabled. Preserve Vimeo/YouTube connections. Do not create provider accounts, run sandbox transactions or merge canonical source.
+5. Before fixture writes, verify authenticated access on the paired lane, disabled financial and delivery gates, an empty QA allowlist and the captured Willow baseline. Verify that the runtime can read the Events status projection and still cannot select the Core notice snapshot or account ID. Retain unrelated provider bindings, workers and existing publications. Keep notice intents and selected-ticket financial observations synthetic.
 
 ## Expected result
 
