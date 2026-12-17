@@ -34,12 +34,109 @@ try{
  const png=await QRCode.toBuffer(gaTickets[0].credential,{width:320,margin:4});await door.locator('#qr-image').setInputFiles({name:'synthetic-ticket.png',mimeType:'image/png',buffer:png});await door.locator('#notice').filter({hasText:'Admission recorded'}).waitFor();assert.ok((await fixture.snapshot()).state.eventTickets.find(t=>t.id===gaTickets[0].id).admittedAt);report.checks.push('Actual jsQR image decoding reaches the authoritative admission API and commits one admission');
  await door.locator('#scan-credential [name=credential]').fill(gaTickets[0].credential);await door.getByRole('button',{name:'Validate & admit'}).click();await door.locator('#notice').filter({hasText:'Already admitted'}).waitFor();
  await door.locator('#guest-search').fill(gaTickets[1].id);await door.getByRole('button',{name:'Admit',exact:true}).click();await door.locator('#notice').filter({hasText:'Admission recorded'}).waitFor();report.checks.push('Duplicate QR is denied; manual lookup admits the second ticket without financial access');await door.screenshot({path:fileURLToPath(new URL('door-mobile.png',out)),fullPage:true});assert.equal(await door.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
- const seated=state.eventPerformances.find(p=>p.id!==ga.id),seatedTicket=state.eventTickets.find(t=>t.performanceId===seated.id);await door.locator('#door-performance').selectOption(seated.id);
- const cameraImage=await QRCode.toDataURL(seatedTicket.credential,{width:480,margin:4});
- await door.evaluate(async source=>{const img=new Image();img.src=source;await img.decode();const canvas=document.createElement('canvas');canvas.width=640;canvas.height=640;const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,640,640);ctx.drawImage(img,80,80,480,480);navigator.mediaDevices.getUserMedia=async()=>{const stream=canvas.captureStream(15);const timer=setInterval(()=>{if(stream.getVideoTracks()[0].readyState==='ended'){clearInterval(timer);return;}ctx.fillStyle='white';ctx.fillRect(0,0,640,640);ctx.drawImage(img,80,80,480,480);},70);return stream;};},cameraImage);
- await door.getByRole('button',{name:'Scan QR with camera'}).click();await door.locator('#notice').filter({hasText:'Admission recorded'}).waitFor();
- await door.waitForFunction(()=>document.querySelector('#guest-results')?.textContent.includes('Admitted'));assert.ok((await fixture.snapshot()).state.eventTickets.find(t=>t.id===seatedTicket.id).admittedAt);report.checks.push('Camera scanner decodes synthetic MediaStream QR frames and admits assigned-seat ticket; physical camera hardware remains unverified');
- await doorContext.setOffline(true);await door.locator('#connection').waitFor();await door.locator('#scan-credential [name=credential]').fill(gaTickets[0].credential);await door.getByRole('button',{name:'Validate & admit'}).click();await door.locator('#notice').filter({hasText:'Admission not confirmed'}).waitFor();await door.screenshot({path:fileURLToPath(new URL('door-offline.png',out)),fullPage:true});await doorContext.setOffline(false);report.checks.push('Offline door shows admission unconfirmed and creates no offline success');
+ const seated=state.eventPerformances.find(p=>p.id!==ga.id);
+ const seats=state.eventTickets.filter(t=>t.performanceId===seated.id);
+ await door.locator('#door-performance').selectOption(seated.id);
+ const images=await Promise.all(seats.map(t=>QRCode.toDataURL(t.credential,{width:480,margin:4})));
+ await door.evaluate(async sources=>{
+  const images=await Promise.all(sources.map(async src=>{const img=new Image(); img.src=src; await img.decode(); return img;}));
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=640;
+  const ctx=canvas.getContext('2d');
+  const fixture=window.cameraFixture={index:null,opens:0,frames:0};
+  const decode=window.jsQR;
+  window.jsQR=(...args)=>{fixture.frames++;return decode(...args);};
+  navigator.mediaDevices.getUserMedia=async()=>{
+   fixture.opens++;
+   const stream=canvas.captureStream(15);
+   fixture.track=stream.getVideoTracks()[0];
+   const draw=()=>{
+    ctx.fillStyle='white';
+    ctx.fillRect(0,0,640,640);
+    if (fixture.index!==null) ctx.drawImage(images[fixture.index],80,80,480,480);
+   };
+   draw();
+   const timer=setInterval(()=>fixture.track.readyState==='ended'?clearInterval(timer):draw(),65);
+   return stream;
+  };
+ },images);
+ const show=index=>door.evaluate(value=>{window.cameraFixture.index=value;},index);
+ const frames=async count=>{
+  const until=await door.evaluate(n=>window.cameraFixture.frames+n,count);
+  await door.waitForFunction(n=>window.cameraFixture.frames>=n,until);
+ };
+ let requests=0;
+ door.on('request',req=>{if(req.url().endsWith('/api/events') && req.method()==='POST' && req.postDataJSON().action==='admit') requests++;});
+ const feedback=door.locator('#door-feedback #notice');
+ await door.getByRole('button',{name:'Scan QR with camera'}).click();
+ await frames(6);
+ assert.equal(await door.locator('#camera').isVisible(),true);
+ assert.equal(requests,0);
+ // Hold the first response while another ticket enters the live view.
+ let release;
+ const gate=new Promise(resolve=>{release=resolve;});
+ const started=door.waitForRequest(req=>req.url().endsWith('/api/events') && req.method()==='POST');
+ await door.route('**/api/events',async route=>{
+  if(route.request().method()==='POST')await gate;
+  await route.continue();
+ },{times:1});
+ await show(0);
+ await started;
+ await show(1);
+ assert.equal(requests,1);
+ release();
+ await door.waitForFunction(()=>document.querySelectorAll('#guest-results button:disabled').length===2);
+ await frames(10);
+ assert.equal(requests,2);
+ assert.equal(await feedback.getAttribute('data-outcome'),'admitted');
+ assert.equal(await door.evaluate(()=>window.cameraFixture.track.readyState),'live');
+ report.checks.push('One live video starts on a blank scene, automatically admits successive QR guests, serializes submissions and suppresses a held QR');
+ await show(null);await frames(9);await show(1);
+ await feedback.filter({hasText:'Already admitted'}).waitFor();
+ await frames(8);assert.equal(requests,3);
+ report.checks.push('Removing and presenting the same QR again gives a single duplicate denial while the preview stays live');
+ await doorContext.setOffline(true);await door.locator('#connection').waitFor();
+ await show(2);await feedback.filter({hasText:'Admission not confirmed'}).waitFor();
+ assert.equal(requests,3);
+ await door.screenshot({path:fileURLToPath(new URL('door-offline.png',out)),fullPage:true});
+ await show(null);await frames(9);
+ await doorContext.setOffline(false);await show(2);
+ await door.waitForFunction(()=>document.querySelectorAll('#guest-results button:disabled').length===3);
+ assert.equal(requests,4);
+ assert.equal(await door.evaluate(()=>window.cameraFixture.opens),1);
+ const replayIds=[];
+ await door.route('**/api/events',async route=>{
+  const req=route.request();
+  if(req.method()==='POST' && req.postDataJSON().action==='admit') {
+   replayIds.push(req.postDataJSON().requestId);
+   if(replayIds.length===1) {
+    const committed=await route.fetch();
+    assert.ok(committed.ok());
+    await route.abort('connectionreset');
+    return;
+   }
+  }
+  await route.continue();
+ });
+ await show(3);
+ await feedback.filter({hasText:'Admission not confirmed'}).waitFor();
+ await show(null);await frames(9);await show(3);
+ await door.waitForFunction(()=>document.querySelectorAll('#guest-results button:disabled').length===4);
+ assert.equal(replayIds.length,2);
+ assert.equal(replayIds[0],replayIds[1]);
+ assert.equal(await feedback.getAttribute('data-outcome'),'admitted');
+ const recorded=(await fixture.snapshot()).state.eventTickets.filter(t=>t.performanceId===seated.id);
+ for(const ticket of seats) {
+  const entries=recorded.find(t=>t.id===ticket.id).history.filter(h=>h.action==='events-admitted');
+  assert.equal(entries.length,1);
+  assert.equal(entries[0].method,'qr');
+ }
+ await door.getByRole('button',{name:'Stop camera'}).click();
+ assert.equal(await door.evaluate(()=>window.cameraFixture.track.readyState),'ended');
+ assert.equal(await door.locator('#camera').isHidden(),true);
+ await show(0);assert.equal(requests,6);
+ report.checks.push('Offline scan produces no submission and re-presentation after reconnect admits once');
+ report.checks.push('Lost success response replays the same request ID, four server histories each contain one admission and explicit stop releases the track');
  const publicPage=await browser.newPage();await publicPage.goto(fixture.url+'/events.html?studio=local-theatre');await publicPage.getByRole('heading',{name:'Winter Showcase',exact:true}).waitFor();report.checks.push('Anonymous published discovery uses safe metadata; checkout still requires an account');
  assert.deepEqual(report.errors,[]);report.passed=true;
 }catch(e){report.passed=false;report.failure=e.stack;process.exitCode=1;}finally{if(browser)await browser.close();await fixture.close();await writeFile(new URL('browser-verification.json',out),JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));}
